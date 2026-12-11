@@ -366,15 +366,23 @@ export class ResolveService {
 
   private readonly monitoringHook: (event: ResolveMonitoringEvent) => void;
 
+  private readonly clock: (() => string) | undefined;
+
   public constructor(
     private readonly store: FileNewsContextStore = new FileNewsContextStore(),
     options: {
       readonly monitoringHook?: ((event: ResolveMonitoringEvent) => void) | undefined;
+      /**
+       * Optional fixed clock (ISO timestamp) used for cluster status windows.
+       * Leave unset in production; deterministic exports pass a pinned time.
+       */
+      readonly clock?: (() => string) | undefined;
     } = {}
   ) {
     this.articleRepository = new ArticleRepository(store);
     this.clusterService = new ClusterService(store);
     this.monitoringHook = options.monitoringHook ?? (() => undefined);
+    this.clock = options.clock;
   }
 
   public async resolve(request: ResolveRequest): Promise<ResolveResponse> {
@@ -422,7 +430,8 @@ export class ResolveService {
         sourceArticleId: sourceUpsert.article.id,
         sourceFeature,
         sourceView,
-        scoredCandidates: relatedArticles
+        scoredCandidates: relatedArticles,
+        nowIso: this.clock?.()
       });
       const latestArticleTs = clusterSnapshot.members.reduce<string | null>((latest, member) => {
         const candidate = member.article.published_at ?? member.article.created_at;

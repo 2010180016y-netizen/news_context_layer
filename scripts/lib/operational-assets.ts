@@ -415,6 +415,8 @@ async function readResolveDataset(relativePathParts: readonly string[]): Promise
   return parseResolveBenchmarkDataset(JSON.parse(contents) as unknown);
 }
 
+const DEMO_REPORT_REFERENCE_TIME = '2026-04-10T23:30:00.000+09:00';
+
 async function buildDemoStoreState(): Promise<{
   readonly state: Awaited<ReturnType<FileNewsContextStore['readState']>>;
 }> {
@@ -428,7 +430,11 @@ async function buildDemoStoreState(): Promise<{
       await appendResolveBenchmarkCaseCandidates(store, benchmarkCase);
     }
 
-    const resolveService = new ResolveService(store);
+    // Pin the clock so cluster status (active/warm/archived) does not drift with
+    // wall-clock time; otherwise the committed exports go stale a few days later.
+    const resolveService = new ResolveService(store, {
+      clock: () => DEMO_REPORT_REFERENCE_TIME
+    });
     const clusterIds: string[] = [];
 
     for (const benchmarkCase of dataset.cases) {
